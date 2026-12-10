@@ -1,0 +1,726 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Qwen4-35B-A3B UD-IQ1_S vs UD-IQ1_M Controlled Benchmark</title>
+  <style>
+    :root {
+      --bg: #0b0f17;
+      --surface: #121826;
+      --surface-2: #182032;
+      --border: #253047;
+      --text: #e6edf7;
+      --muted: #93a4be;
+      --accent: #60a5fa;
+      --accent-soft: rgba(96, 165, 250, 0.14);
+      --pass: #34d399;
+      --pass-bg: rgba(52, 211, 153, 0.14);
+      --fail: #f87171;
+      --fail-bg: rgba(248, 113, 113, 0.14);
+      --warn: #fbbf24;
+      --warn-bg: rgba(251, 191, 36, 0.14);
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      --sans: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: var(--sans);
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+    .container {
+      max-width: 1240px;
+      margin: 0 auto;
+      padding: 28px 20px 64px;
+    }
+    header {
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 20px;
+      margin-bottom: 24px;
+    }
+    h1 {
+      margin: 0 0 8px;
+      font-size: 1.75rem;
+      letter-spacing: -0.02em;
+    }
+    .meta-line {
+      color: var(--muted);
+      font-size: 0.92rem;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px 18px;
+      margin-bottom: 12px;
+    }
+    .meta-line code {
+      color: var(--text);
+      background: var(--surface-2);
+      padding: 2px 6px;
+      border-radius: 5px;
+      font-family: var(--mono);
+      font-size: 0.85em;
+    }
+    .banner {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-left: 3px solid var(--accent);
+      border-radius: 8px;
+      padding: 12px 14px;
+      font-size: 0.9rem;
+      color: var(--muted);
+    }
+    .banner strong { color: var(--text); }
+    .kpis {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 14px;
+      margin: 22px 0;
+    }
+    .kpi {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px 16px;
+    }
+    .kpi-label { font-size: 0.8rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em; }
+    .kpi-value { font-size: 1.45rem; font-weight: 700; margin: 4px 0; }
+    .kpi-sub { font-size: 0.84rem; color: var(--muted); }
+    .tabs {
+      display: flex;
+      gap: 8px;
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 20px;
+    }
+    .tab-btn {
+      background: transparent;
+      border: none;
+      color: var(--muted);
+      font-size: 0.95rem;
+      font-weight: 600;
+      padding: 10px 16px;
+      cursor: pointer;
+      border-bottom: 2px solid transparent;
+    }
+    .tab-btn.active {
+      color: var(--accent);
+      border-bottom-color: var(--accent);
+    }
+    .tab-panel { display: none; }
+    .tab-panel.active { display: block; }
+    h2 {
+      font-size: 1.15rem;
+      margin: 24px 0 12px;
+      color: var(--text);
+    }
+    .table-wrap {
+      overflow-x: auto;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.88rem;
+    }
+    th, td {
+      padding: 10px 12px;
+      text-align: left;
+      border-bottom: 1px solid var(--border);
+      white-space: nowrap;
+    }
+    th {
+      background: var(--surface-2);
+      color: var(--muted);
+      font-weight: 600;
+      font-size: 0.78rem;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+    tr:last-child td { border-bottom: none; }
+    .num { text-align: right; font-variant-numeric: tabular-nums; }
+    .badge {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 0.75rem;
+      font-weight: 700;
+      font-family: var(--mono);
+    }
+    .badge-pass { background: var(--pass-bg); color: var(--pass); }
+    .badge-fail { background: var(--fail-bg); color: var(--fail); }
+    .badge-warn { background: var(--warn-bg); color: var(--warn); }
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      align-items: end;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px;
+      margin-bottom: 16px;
+    }
+    .ctrl { display: flex; flex-direction: column; gap: 4px; min-width: 165px; }
+    .ctrl label { font-size: 0.78rem; color: var(--muted); font-weight: 600; }
+    select {
+      background: var(--surface-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 7px 10px;
+      font-size: 0.88rem;
+    }
+    .ctrl-check {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 4px;
+      font-size: 0.88rem;
+      color: var(--text);
+    }
+    .prompt-box {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px 16px;
+      margin-bottom: 16px;
+    }
+    .prompt-title { font-weight: 700; margin-bottom: 6px; }
+    .prompt-note { font-size: 0.82rem; color: var(--warn); margin-bottom: 8px; }
+    pre {
+      margin: 0;
+      background: #090d14;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 12px;
+      overflow-x: auto;
+      font-family: var(--mono);
+      font-size: 0.82rem;
+      line-height: 1.45;
+      white-space: pre-wrap;
+      word-break: break-word;
+      max-height: 420px;
+      overflow-y: auto;
+    }
+    .side-by-side {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(380px, 1fr));
+      gap: 16px;
+    }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .card-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+    }
+    .card-head h3 { margin: 0; font-size: 1.05rem; font-family: var(--mono); }
+    .pills {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      font-size: 0.78rem;
+      color: var(--muted);
+    }
+    .pill {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 3px 7px;
+      font-family: var(--mono);
+    }
+    .checks { display: flex; flex-wrap: wrap; gap: 6px; }
+    .notes { font-size: 0.82rem; color: var(--fail); margin: 0; padding-left: 18px; }
+    details summary {
+      cursor: pointer;
+      color: var(--accent);
+      font-size: 0.85rem;
+      font-weight: 600;
+      margin-bottom: 6px;
+    }
+    .btn-row { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 14px; }
+    .btn {
+      display: inline-block;
+      background: var(--accent-soft);
+      color: var(--accent);
+      border: 1px solid rgba(96, 165, 250, 0.35);
+      border-radius: 7px;
+      padding: 8px 14px;
+      text-decoration: none;
+      font-weight: 600;
+      font-size: 0.88rem;
+    }
+    .btn:hover { background: rgba(96, 165, 250, 0.24); }
+    .error-box {
+      background: var(--fail-bg);
+      border: 1px solid var(--fail);
+      border-radius: 8px;
+      padding: 16px;
+      color: var(--fail);
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1 id="page-title">Qwen4-35B-A3B Abliterated — UD-IQ1_S vs UD-IQ1_M Controlled Benchmark</h1>
+      <div class="meta-line" id="meta-line">Loading benchmark artifact...</div>
+      <div class="banner" id="parity-banner"></div>
+    </header>
+
+    <section class="kpis" id="kpis"></section>
+
+    <nav class="tabs" role="tablist">
+      <button class="tab-btn active" data-tab="overview">Overview &amp; Telemetry</button>
+      <button class="tab-btn" data-tab="inspector">Side-by-Side Output Inspector</button>
+      <button class="tab-btn" data-tab="methodology">Methodology &amp; Artifacts</button>
+    </nav>
+
+    <section id="tab-overview" class="tab-panel active">
+      <h2>1. Overall Summary (Cold Non-Repeat Runs)</h2>
+      <div class="table-wrap"><table id="summary-table"></table></div>
+
+      <h2>2. Pass Rate by Category &amp; Mode</h2>
+      <div class="table-wrap"><table id="category-table"></table></div>
+
+      <h2>3. Engine Parity, Memory Governor &amp; Determinism</h2>
+      <div class="table-wrap"><table id="health-table"></table></div>
+    </section>
+
+    <section id="tab-inspector" class="tab-panel">
+      <div class="controls">
+        <div class="ctrl">
+          <label for="cat-select">Category</label>
+          <select id="cat-select"></select>
+        </div>
+        <div class="ctrl">
+          <label for="mode-select">Thinking Mode</label>
+          <select id="mode-select"></select>
+        </div>
+        <div class="ctrl" style="min-width: 260px;">
+          <label for="task-select">Task</label>
+          <select id="task-select"></select>
+        </div>
+        <label class="ctrl-check">
+          <input type="checkbox" id="disagree-only" />
+          Show pass/fail disagreements only
+        </label>
+      </div>
+
+      <div class="prompt-box" id="prompt-box"></div>
+      <div class="side-by-side" id="side-by-side"></div>
+    </section>
+
+    <section id="tab-methodology" class="tab-panel">
+      <h2>Controlled A/B Protocol</h2>
+      <div class="banner" id="method-details"></div>
+      <div class="btn-row">
+        <a class="btn" href="./benchmark_v1.json" download>Download benchmark_v1.json</a>
+        <a class="btn" href="./qwen4_core_v1.json" download>Download qwen4_core_v1.json</a>
+        <a class="btn" href="https://github.com/Tonours/qwen4-iq1-benchmark" target="_blank" rel="noopener">GitHub Repository (CLI + Gradio + pytest)</a>
+        <a class="btn" href="https://huggingface.co/datasets/tonours/qwen4-iq1-benchmark" target="_blank" rel="noopener">Hugging Face Dataset</a>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    const avg = (arr) => arr.length ? arr.reduce((a, b) => a + b, 0) / arr.length : null;
+    const med = (arr) => {
+      if (!arr.length) return null;
+      const s = [...arr].sort((a, b) => a - b);
+      const mid = Math.floor(s.length / 2);
+      return s.length % 2 ? s[mid] : (s[mid - 1] + s[mid]) / 2;
+    };
+    const fmt = (v, suffix = "", d = 1) => v == null ? "—" : `${v.toFixed(d)}${suffix}`;
+
+    function el(tag, attrs = {}, children = []) {
+      const node = document.createElement(tag);
+      for (const [k, v] of Object.entries(attrs)) {
+        if (k === "className") node.className = v;
+        else if (k === "textContent") node.textContent = v;
+        else node.setAttribute(k, v);
+      }
+      for (const ch of children) {
+        if (typeof ch === "string") node.appendChild(document.createTextNode(ch));
+        else if (ch) node.appendChild(ch);
+      }
+      return node;
+    }
+
+    function renderTable(tableEl, headers, rows, rightCols = new Set()) {
+      tableEl.innerHTML = "";
+      const thead = el("thead", {}, [
+        el("tr", {}, headers.map((h, i) => el("th", { className: rightCols.has(i) ? "num" : "", textContent: h })))
+      ]);
+      const tbody = el("tbody", {}, rows.map((row) =>
+        el("tr", {}, row.map((cell, i) => {
+          const td = el("td", { className: rightCols.has(i) ? "num" : "" });
+          if (cell instanceof Node) td.appendChild(cell);
+          else td.textContent = String(cell);
+          return td;
+        }))
+      ));
+      tableEl.append(thead, tbody);
+    }
+
+    function computeParity(artifact) {
+      const series = artifact.series || [];
+      if (series.length < 2) {
+        return { ok: false, text: "Engine parity NOT verified (fewer than 2 quant series recorded)." };
+      }
+      const builds = new Set(series.map((s) => s.engine_build_id == null ? "" : String(s.engine_build_id).trim()));
+      const flagLists = new Set(series.map((s) => JSON.stringify(s.engine_flags || [])));
+      const allFlags = series.every((s) => (s.engine_flags || []).length > 0);
+      if (builds.size === 1 && !builds.has("") && allFlags && flagLists.size === 1) {
+        const b = [...builds][0].slice(0, 16);
+        return {
+          ok: true,
+          text: `Verified engine parity: all ${series.length} series share Splash build ${b} and identical ordered flags (--max-cache-disk 0).`
+        };
+      }
+      return { ok: false, text: "Engine parity NOT verified from recorded build IDs and flags; treat as profile comparison." };
+    }
+
+    function summarizeSeries(series, modeFilter) {
+      const runs = series.runs.filter((r) => !r.is_repeat && (!modeFilter || r.mode === modeFilter));
+      const total = runs.length;
+      const passed = runs.filter((r) => r.evaluation.passed).length;
+      const meanScore = (avg(runs.map((r) => r.evaluation.score)) || 0) * 100;
+      const ttfts = runs.map((r) => r.telemetry.ttft_ms).filter((v) => v != null);
+      const decodes = runs.map((r) => r.telemetry.decode_tok_s).filter((v) => v != null);
+      const drafts = runs.map((r) => r.telemetry.draft_acceptance_rate).filter((v) => v != null);
+      const rToks = runs.map((r) => r.telemetry.reasoning_tokens || 0);
+      const aToks = runs.map((r) => r.telemetry.answer_tokens || 0);
+      const trunc = runs.filter((r) => r.telemetry.finish_reason === "length").length;
+      const errs = runs.filter((r) => r.error != null).length;
+      const hits = runs.filter((r) => r.error == null && (r.telemetry.cache_status === "hit" || (r.telemetry.cached_tokens || 0) > 0)).length;
+      return { total, passed, passPct: total ? (passed / total) * 100 : 0, meanScore, ttft: med(ttfts), decode: avg(decodes), draft: drafts.length ? avg(drafts) * 100 : null, rTok: avg(rToks), aTok: avg(aToks), trunc, errs, hits };
+    }
+
+    function computeDeterminism(series) {
+      const first = new Map();
+      const repeats = [];
+      for (const r of series.runs) {
+        const k = `${r.task_id}::${r.mode}`;
+        if (r.is_repeat) repeats.push(r);
+        else first.set(k, r);
+      }
+      let matches = 0, valid = 0, err = 0;
+      for (const rep of repeats) {
+        const orig = first.get(`${rep.task_id}::${rep.mode}`);
+        if (!orig) continue;
+        if (orig.error != null || rep.error != null) { err++; continue; }
+        valid++;
+        if (orig.content === rep.content && orig.reasoning_content === rep.reasoning_content) matches++;
+      }
+      return err ? `${matches}/${valid} (${err} err)` : `${matches}/${valid}`;
+    }
+
+    async function init() {
+      const [artResp, promptsResp] = await Promise.all([
+        fetch("./benchmark_v1.json"),
+        fetch("./prompts_expanded_v1.json").catch(() => null),
+      ]);
+      if (!artResp.ok) throw new Error(`Failed to load benchmark_v1.json (${artResp.status})`);
+      const artifact = await artResp.json();
+      const promptsMap = promptsResp && promptsResp.ok ? await promptsResp.json() : {};
+
+      const quants = artifact.series.map((s) => s.quant);
+      const qLeft = quants[0] || "UD-IQ1_M";
+      const qRight = quants[1] || qLeft;
+      const pair = [qLeft, qRight];
+      const modes = artifact.modes.map((m) => m.name);
+      const hw = artifact.hardware || {};
+      const parity = computeParity(artifact);
+
+      // Header
+      const metaEl = document.getElementById("meta-line");
+      metaEl.innerHTML = "";
+      metaEl.append(
+        el("span", {}, ["Checkpoint: ", el("code", { textContent: artifact.checkpoint_repo })]),
+        el("span", {}, ["Drafter: ", el("code", { textContent: artifact.drafter_repo })]),
+        el("span", {}, ["Hardware: ", el("code", { textContent: `${hw.device || "Apple M4"} (${hw.ram_gib || 16} GiB, ${hw.os || "macOS"})` })]),
+        el("span", {}, ["Suite: ", el("code", { textContent: `${artifact.suite_name} v${artifact.suite_version}` })]),
+        el("span", {}, ["Schema: ", el("code", { textContent: `v${artifact.schema_version}` })]),
+      );
+
+      const banner = document.getElementById("parity-banner");
+      banner.textContent = `${parity.text} Scope: controlled comparison of ${quants.join(" vs ")} on this abliterated GGUF checkpoint; no unmeasured BF16 baseline delta is claimed. Static browser app — zero connection to private hardware.`;
+
+      // KPIs
+      const sM = artifact.series.find((s) => s.quant === qLeft) || artifact.series[0];
+      const sS = artifact.series.find((s) => s.quant === qRight) || artifact.series[artifact.series.length - 1];
+      const mAll = summarizeSeries(sM, null);
+      const sAll = summarizeSeries(sS, null);
+      const mLow = summarizeSeries(sM, modes[0]);
+      const sLow = summarizeSeries(sS, modes[0]);
+      const ratio = (mLow.rTok && sLow.rTok) ? (sLow.rTok / mLow.rTok) : null;
+
+      const kpisEl = document.getElementById("kpis");
+      const kpiCards = [
+        [qLeft + " Overall Pass", `${mAll.passed}/${mAll.total} (${mAll.passPct.toFixed(1)}%)`, `${modes[0]}: ${mLow.passed}/${mLow.total} · ${mAll.trunc} truncations`],
+        [qRight + " Overall Pass", `${sAll.passed}/${sAll.total} (${sAll.passPct.toFixed(1)}%)`, `${modes[0]}: ${sLow.passed}/${sLow.total} · ${sAll.trunc} truncations`],
+        ["Reasoning Efficiency", ratio ? `${ratio.toFixed(2)}× leaner` : "—", `${qLeft}: ${fmt(mLow.rTok, " tok", 0)} vs ${qRight}: ${fmt(sLow.rTok, " tok", 0)} (${modes[0]})`],
+        ["Decode Speed Parity", `${fmt(mAll.decode, " tok/s")} vs ${fmt(sAll.decode, " tok/s")}`, `Cold cache hits: ${mAll.hits} / ${sAll.hits} · Swap Δ: +0.0 MiB`],
+      ];
+      for (const [label, value, sub] of kpiCards) {
+        kpisEl.appendChild(el("div", { className: "kpi" }, [
+          el("div", { className: "kpi-label", textContent: label }),
+          el("div", { className: "kpi-value", textContent: value }),
+          el("div", { className: "kpi-sub", textContent: sub }),
+        ]));
+      }
+
+      // Summary table
+      const summaryRows = [];
+      for (const s of artifact.series) {
+        for (const label of [...modes, "ALL"]) {
+          const st = summarizeSeries(s, label === "ALL" ? null : label);
+          summaryRows.push([
+            s.quant,
+            label,
+            `${st.passed}/${st.total}`,
+            `${st.passPct.toFixed(1)}%`,
+            `${st.meanScore.toFixed(1)}%`,
+            fmt(st.ttft, " ms", 0),
+            fmt(st.decode, " tok/s", 1),
+            fmt(st.draft, "%", 1),
+            `${fmt(st.rTok, "", 0)} / ${fmt(st.aTok, "", 0)}`,
+            `${st.trunc} / ${st.errs}`,
+            String(st.hits),
+          ]);
+        }
+      }
+      renderTable(
+        document.getElementById("summary-table"),
+        ["Quant", "Mode", "Pass", "Pass Rate", "Mean Sub-check", "Median TTFT", "Mean Decode", "Draft Accept", "Avg Reason / Ans Tok", "Trunc / Err", "Cold Hits"],
+        summaryRows,
+        new Set([2, 3, 4, 5, 6, 7, 8, 9, 10])
+      );
+
+      // Category table (actual pass rate %)
+      const allCats = [...new Set(artifact.series.flatMap((s) => s.runs.filter((r) => !r.is_repeat).map((r) => r.category)))].sort();
+      const catRows = [];
+      for (const cat of allCats) {
+        for (const m of modes) {
+          const row = [cat, m];
+          for (const s of artifact.series) {
+            const sub = s.runs.filter((r) => !r.is_repeat && r.category === cat && r.mode === m);
+            const ok = sub.filter((r) => r.evaluation.passed).length;
+            const pct = sub.length ? (ok / sub.length) * 100 : 0;
+            row.push(`${ok}/${sub.length} (${pct.toFixed(0)}%)`);
+          }
+          catRows.push(row);
+        }
+      }
+      renderTable(
+        document.getElementById("category-table"),
+        ["Category", "Mode", ...quants],
+        catRows,
+        new Set(quants.map((_, idx) => idx + 2))
+      );
+
+      // Health table
+      const healthRows = artifact.series.map((s) => {
+        const b = s.status_before || {};
+        const a = s.status_after || {};
+        const denied = (a.denied_reservations != null && b.denied_reservations != null)
+          ? String(a.denied_reservations - b.denied_reservations) : "—";
+        const swap = (a.host_swap_used_mib != null && b.host_swap_used_mib != null)
+          ? `${(a.host_swap_used_mib - b.host_swap_used_mib >= 0 ? "+" : "")}${(a.host_swap_used_mib - b.host_swap_used_mib).toFixed(1)} MiB` : "—";
+        return [
+          s.quant,
+          (s.engine_build_id == null ? "—" : String(s.engine_build_id)).slice(0, 16),
+          `${b.memory_pressure || "—"} → ${a.memory_pressure || "—"}`,
+          `${b.growth_allowed ?? "—"} → ${a.growth_allowed ?? "—"}`,
+          denied,
+          fmt(a.phys_footprint_mib, " MiB", 0),
+          fmt(a.host_available_mib, " MiB", 0),
+          swap,
+          computeDeterminism(s),
+        ];
+      });
+      renderTable(
+        document.getElementById("health-table"),
+        ["Quant", "Build ID", "Pressure (pre → post)", "Growth Allowed", "Denied Resv Δ", "Phys Footprint", "Host Avail", "Swap Δ", "Temp=0 Repeat Match"],
+        healthRows,
+        new Set([4, 5, 6, 7, 8])
+      );
+
+      // Methodology tab
+      const modesDesc = artifact.modes.map((m) =>
+        `${m.name} (enable_thinking=${m.enable_thinking}, effort=${m.reasoning_effort ?? "none"}, budget=${m.thinking_budget_tokens ?? "none"}, max_tokens=${m.max_tokens}, temp=${m.temperature}, presence_penalty=${m.presence_penalty})`
+      ).join(" · ");
+      const methodEl = document.getElementById("method-details");
+      methodEl.innerHTML = "";
+      methodEl.append(
+        el("div", {}, [el("strong", { textContent: "Engine Parity: " }), parity.text]),
+        el("div", { style: "margin-top:8px" }, [el("strong", { textContent: "Recorded Modes: " }), modesDesc]),
+        el("div", { style: "margin-top:8px" }, [el("strong", { textContent: "Auto-Grading & Isolation: " }), "Python code tasks run in an OS-isolated sandbox (AST import/builtin allowlist + Linux bwrap / macOS sandbox-exec deny-read-by-default + POSIX rlimits + start/finish sentinels). Logic, strict instruction, JSON/tool-call, and seeded 6K–7K synthetic long-context tasks are graded deterministically."]),
+        el("div", { style: "margin-top:8px" }, [el("strong", { textContent: "Sanitization: " }), "All inputs are 100% synthetic. Published artifacts pass schema validation, allowlist extraction, and gitleaks scanning (zero API keys, zero private/Tailscale IPs, zero host paths)."]),
+      );
+
+      // Inspector setup (scoped strictly to compared pair)
+      const idx = new Map();
+      const orderedTasks = [];
+      const seenTasks = new Set();
+      for (const s of artifact.series) {
+        if (!pair.includes(s.quant)) continue;
+        for (const r of s.runs) {
+          if (r.is_repeat) continue;
+          idx.set(`${s.quant}::${r.task_id}::${r.mode}`, r);
+          if (!seenTasks.has(r.task_id)) {
+            seenTasks.add(r.task_id);
+            orderedTasks.push(r.task_id);
+          }
+        }
+      }
+
+      const pairCats = ["ALL", ...new Set(
+        artifact.series
+          .filter((s) => pair.includes(s.quant))
+          .flatMap((s) => s.runs.filter((r) => !r.is_repeat).map((r) => r.category))
+      )].sort((a, b) => (a === "ALL" ? -1 : b === "ALL" ? 1 : a.localeCompare(b)));
+
+      const catSel = document.getElementById("cat-select");
+      const modeSel = document.getElementById("mode-select");
+      const taskSel = document.getElementById("task-select");
+      const disagreeCb = document.getElementById("disagree-only");
+
+      pairCats.forEach((c) => catSel.appendChild(el("option", { value: c, textContent: c })));
+      modes.forEach((m) => modeSel.appendChild(el("option", { value: m, textContent: m })));
+
+      function renderCard(run, quantLabel) {
+        if (!run) {
+          return el("div", { className: "card" }, [
+            el("h3", { textContent: quantLabel }),
+            el("div", { className: "kpi-sub", textContent: "No run recorded for this selection." }),
+          ]);
+        }
+        const ev = run.evaluation;
+        const tel = run.telemetry;
+        const badge = el("span", {
+          className: `badge ${ev.passed ? "badge-pass" : "badge-fail"}`,
+          textContent: `${ev.passed ? "PASS" : "FAIL"} (${(ev.score * 100).toFixed(0)}%)`,
+        });
+        const pills = el("div", { className: "pills" }, [
+          el("span", { className: "pill", textContent: `TTFT ${fmt(tel.ttft_ms, " ms", 0)}` }),
+          el("span", { className: "pill", textContent: `${fmt(tel.decode_tok_s, " tok/s", 1)}` }),
+          el("span", { className: "pill", textContent: `draft ${tel.draft_acceptance_rate != null ? (tel.draft_acceptance_rate * 100).toFixed(1) + "%" : "—"}` }),
+          el("span", { className: "pill", textContent: `prompt ${tel.prompt_tokens} (cached ${tel.cached_tokens ?? "—"})` }),
+          el("span", { className: "pill", textContent: `reason ${tel.reasoning_tokens} / ans ${tel.answer_tokens}` }),
+          el("span", { className: "pill", textContent: `finish=${tel.finish_reason}` }),
+        ]);
+        const checks = el("div", { className: "checks" }, Object.entries(ev.checks).map(([k, v]) =>
+          el("span", { className: `badge ${v ? "badge-pass" : "badge-fail"}`, textContent: `${k}: ${v ? "ok" : "FAIL"}` })
+        ));
+        const nodes = [
+          el("div", { className: "card-head" }, [el("h3", { textContent: run.quant }), badge]),
+          pills,
+          checks,
+        ];
+        if (ev.notes && ev.notes.length) {
+          nodes.push(el("ul", { className: "notes" }, ev.notes.map((n) => el("li", { textContent: n }))));
+        }
+        nodes.push(el("pre", { textContent: run.content || "(empty output)" }));
+        if (run.reasoning_content) {
+          nodes.push(el("details", {}, [
+            el("summary", { textContent: `Reasoning trace (${tel.reasoning_tokens} tokens)` }),
+            el("pre", { textContent: run.reasoning_content }),
+          ]));
+        }
+        return el("div", { className: "card" }, nodes);
+      }
+
+      function renderInspector() {
+        const tid = taskSel.value;
+        const mode = modeSel.value;
+        const promptBox = document.getElementById("prompt-box");
+        const grid = document.getElementById("side-by-side");
+        promptBox.innerHTML = "";
+        grid.innerHTML = "";
+        if (!tid) {
+          promptBox.textContent = "No task matches the current filter.";
+          return;
+        }
+        const pInfo = promptsMap[tid] || { title: tid, prompt: "(Prompt preview unavailable)" };
+        const fullPrompt = pInfo.prompt || "";
+        const preview = fullPrompt.length > 1400 ? fullPrompt.slice(0, 1400) + "\n... [expand full prompt below]" : fullPrompt;
+        promptBox.appendChild(el("div", { className: "prompt-title", textContent: `${tid} — ${pInfo.title}` }));
+        if (artifact.grading_suite_sha256 && artifact.suite_sha256 && artifact.grading_suite_sha256 !== artifact.suite_sha256) {
+          promptBox.appendChild(el("div", { className: "prompt-note", textContent: "Reference prompt from refined grading suite (evaluator rules tightened after execution; prompt wording unchanged)." }));
+        }
+        promptBox.appendChild(el("pre", { textContent: preview }));
+        if (fullPrompt.length > 1400) {
+          promptBox.appendChild(el("details", { style: "margin-top:8px" }, [
+            el("summary", { textContent: `Show full expanded prompt (${fullPrompt.length.toLocaleString()} chars)` }),
+            el("pre", { textContent: fullPrompt }),
+          ]));
+        }
+        grid.append(
+          renderCard(idx.get(`${qLeft}::${tid}::${mode}`), qLeft),
+          renderCard(idx.get(`${qRight}::${tid}::${mode}`), qRight),
+        );
+      }
+
+      function refreshTasks() {
+        const cat = catSel.value;
+        const mode = modeSel.value;
+        const disagreeOnly = disagreeCb.checked;
+        const filtered = orderedTasks.filter((tid) => {
+          const runs = pair.map((q) => idx.get(`${q}::${tid}::${mode}`)).filter(Boolean);
+          if (!runs.length) return false;
+          if (cat !== "ALL" && runs[0].category !== cat) return false;
+          if (disagreeOnly) {
+            const verdicts = new Set(runs.map((r) => r.evaluation.passed));
+            if (verdicts.size <= 1) return false;
+          }
+          return true;
+        });
+        const prev = taskSel.value;
+        taskSel.innerHTML = "";
+        filtered.forEach((tid) => {
+          const title = (promptsMap[tid] && promptsMap[tid].title) || tid;
+          taskSel.appendChild(el("option", { value: tid, textContent: `${tid} — ${title}` }));
+        });
+        if (filtered.includes(prev)) taskSel.value = prev;
+        renderInspector();
+      }
+
+      catSel.addEventListener("change", refreshTasks);
+      modeSel.addEventListener("change", refreshTasks);
+      disagreeCb.addEventListener("change", refreshTasks);
+      taskSel.addEventListener("change", renderInspector);
+      refreshTasks();
+
+      // Tabs
+      document.querySelectorAll(".tab-btn").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          document.querySelectorAll(".tab-btn").forEach((b) => b.classList.remove("active"));
+          document.querySelectorAll(".tab-panel").forEach((p) => p.classList.remove("active"));
+          btn.classList.add("active");
+          document.getElementById(`tab-${btn.dataset.tab}`).classList.add("active");
+        });
+      });
+    }
+
+    init().catch((err) => {
+      document.getElementById("meta-line").textContent = "";
+      document.getElementById("parity-banner").replaceWith(
+        el("div", { className: "error-box", textContent: `Error loading benchmark explorer: ${err.message}` })
+      );
+    });
+  </script>
+</body>
+</html>

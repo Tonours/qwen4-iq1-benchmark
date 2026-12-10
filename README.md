@@ -2,7 +2,10 @@
 
 Controlled A/B quality, reasoning-efficiency, and telemetry benchmark comparing **`UD-IQ1_S`** vs **`UD-IQ1_M`** of [`lavendercomputing/Qwen4-35B-A3B-abliterated-GGUF`](https://huggingface.co/lavendercomputing/Qwen4-35B-A3B-abliterated-GGUF) on a **16 GiB Apple Mac mini M4** running **Splash 1.8.0** + [`incoai/Qwen4-35B-A3B-DFlash2`](https://huggingface.co/incoai/Qwen4-35B-A3B-DFlash2).
 
-Built as a reproducible Python CLI package (`qwen4-bench`), deterministic auto-grading suite (`qwen4_core_v1`), versioned JSON artifact (`results/benchmark_v1.json`), Markdown report generator (`REPORT.md`), and static Hugging Face Gradio 5 Space (`space/`).
+- **Live Hugging Face Space**: <https://huggingface.co/spaces/tonours/qwen4-iq1-benchmark>
+- **Hugging Face Dataset (86 runs)**: <https://huggingface.co/datasets/tonours/qwen4-iq1-benchmark>
+
+Built as a reproducible Python CLI package (`qwen4-bench`), deterministic auto-grading suite (`qwen4_core_v1`), versioned JSON artifact (`results/benchmark_v1.json`), Markdown report generator (`REPORT.md`), static HF Space (`space-static/`), and local/PRO Gradio 5 app (`space/`).
 
 ## Key Findings (Controlled Parity Run, `presence_penalty=0.0`, `temperature=0.0`)
 
@@ -75,15 +78,12 @@ uv run qwen4-bench run-series \
   --output /tmp/series_m.json
 ```
 
-### Deploying to Hugging Face Spaces
+### Hugging Face Space & Dataset
 
-The `space/` directory is self-contained with HF Spaces YAML metadata in `space/README.md` (and never contacts private hardware, as `lavendercomputing/Qwen4-35B-A3B-abliterated-GGUF` has `inferenceProviderMapping: {}` on HF Inference Providers):
-
-```bash
-# Copy the versioned artifact & suite alongside space/app.py, then push to a Gradio Space
-cp results/benchmark_v1.json suites/qwen4_core_v1.json space/
-hf upload <username>/qwen4-iq1-benchmark space/ --repo-type space
-```
+Live public artifacts on Hugging Face Hub:
+- **Interactive Static Space** (free HF `sdk: static`, built from `space-static/`): <https://huggingface.co/spaces/tonours/qwen4-iq1-benchmark>
+- **Versioned Dataset** (`data/runs.jsonl` + `data/benchmark_v1.json`): <https://huggingface.co/datasets/tonours/qwen4-iq1-benchmark>
+- **Gradio 5 Space** (`space/app.py`, for local runs `uv run python space/app.py` or HF PRO accounts).
 
 ## License
 
