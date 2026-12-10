@@ -1,0 +1,42 @@
+[build-system]
+requires = ["hatchling>=1.25"]
+build-backend = "hatchling.build"
+
+[project]
+name = "qwen4-iq1-benchmark"
+version = "0.1.0"
+description = "Controlled A/B quality and telemetry benchmark for Qwen4-35B-A3B UD-IQ1_S vs UD-IQ1_M on Apple Silicon (Splash + DFlash2)"
+readme = "README.md"
+license = { text = "MIT" }
+requires-python = ">=3.11"
+authors = [{ name = "Anthony Guimard" }]
+keywords = ["llm", "quantization", "gguf", "benchmark", "qwen4", "gradio", "huggingface"]
+dependencies = []
+
+[project.optional-dependencies]
+space = ["gradio>=5.0,<6.0"]
+
+[project.scripts]
+qwen4-bench = "qwen4_bench.cli:main"
+
+[dependency-groups]
+dev = [
+  "pytest>=8.3",
+  "ruff>=0.8",
+  "gradio>=5.0,<6.0",
+]
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/qwen4_bench"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra"
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "SIM"]
+ignore = ["E501"]

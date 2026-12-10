@@ -1,0 +1,90 @@
+# qwen4-iq1-benchmark
+
+Controlled A/B quality, reasoning-efficiency, and telemetry benchmark comparing **`UD-IQ1_S`** vs **`UD-IQ1_M`** of [`lavendercomputing/Qwen4-35B-A3B-abliterated-GGUF`](https://huggingface.co/lavendercomputing/Qwen4-35B-A3B-abliterated-GGUF) on a **16 GiB Apple Mac mini M4** running **Splash 1.8.0** + [`incoai/Qwen4-35B-A3B-DFlash2`](https://huggingface.co/incoai/Qwen4-35B-A3B-DFlash2).
+
+Built as a reproducible Python CLI package (`qwen4-bench`), deterministic auto-grading suite (`qwen4_core_v1`), versioned JSON artifact (`results/benchmark_v1.json`), Markdown report generator (`REPORT.md`), and static Hugging Face Gradio 5 Space (`space/`).
+
+## Key Findings (Controlled Parity Run, `presence_penalty=0.0`, `temperature=0.0`)
+
+Both quants were evaluated sequentially on the **identical** `splash-patched` binary (`build_id: src-e0f8c208ecd8...`), identical flags (`--max-memory 13312M --expert-memory off --kv-format nvfp4 --state-format bf16 --cached-states int8 --verify-rows all --max-cache-disk 0`), and verified `0` prefix-cache hits on every cold call (`+0.0 MiB` host swap delta on both series):
+
+| Quant | Mode | Pass | Pass Rate | Mean Sub-check | Median TTFT | Mean Decode | Avg Reason / Ans Tok | Truncations (`length`) | Phys Footprint |
+|---|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| **`UD-IQ1_M`** | `think_low` | **20/20** | **100.0%** | **100.0%** | 480 ms | 98.1 tok/s | **188 / 182** | **0** | 11,631 MiB |
+| `UD-IQ1_S` | `think_low` | 19/20 | 95.0% | 95.0% | 480 ms | 100.9 tok/s | 503 / 209 | 1 (4096 tok) | 10,608 MiB |
+| **`UD-IQ1_M`** | `think_off` | **16/20** | **80.0%** | **92.8%** | 464 ms | **107.0 tok/s** | **0 / 166** | **0** | 11,631 MiB |
+| `UD-IQ1_S` | `think_off` | 14/20 | 70.0% | 87.1% | 480 ms | 105.4 tok/s | 0 / 625 | 5 (2048 tok) | 10,608 MiB |
+| **`UD-IQ1_M`** | **ALL** | **36/40** | **90.0%** | **96.4%** | **469 ms** | 102.6 tok/s | **94 / 174** | **0** | 11,631 MiB |
+| `UD-IQ1_S` | **ALL** | 33/40 | 82.5% | 91.0% | 480 ms | 103.1 tok/s | 252 / 417 | 6 | 10,608 MiB |
+
+### Takeaway
+1. **Thinking narrows the gap—at 2.7× the reasoning token cost for `UD-IQ1_S`.** Under `think_low`, `UD-IQ1_M` achieves **20/20 (100%)** while `UD-IQ1_S` gets **19/20 (95%)**, spends **503 vs 188** average reasoning tokens, and hits a 4,096-token runaway reasoning loop (`0` answer tokens) on `inst_02_acrostic_numbered`.
+2. **Without thinking (`think_off`, greedy `presence_penalty=0.0`), `UD-IQ1_S` degrades sharply (+10 pts for `UD-IQ1_M`).** `UD-IQ1_S` enters greedy repetition/reconsideration loops (`finish_reason=length` at 2,048 tokens) on **5/20 tasks** (2 code, 2 logic, 1 instruction), whereas `UD-IQ1_M` has **0 truncations across all 43 runs**.
+3. **Decode speed is virtually identical** (`102.6` vs `103.1 tok/s`) when both keep 100% resident routed experts (`--expert-memory off`), so `UD-IQ1_M` costs ~1.0 GiB extra RAM for significantly higher stability and lower end-to-end wall latency.
+4. **Long-context recall (~6K–7K synthetic logs) is 4/4 (100%) on both quants in both modes**, and `temp=0` repeat determinism is `3/3` exact matches on both.
+
+See the full breakdown in [REPORT.md](REPORT.md) or browse every paired output interactively via the Gradio Space in [space/app.py](space/app.py).
+
+> **Scope note:** Conclusions apply to `UD-IQ1_S` vs `UD-IQ1_M` on this specific abliterated GGUF checkpoint under the documented Splash configuration. No unmeasured BF16 baseline delta is claimed.
+
+## Architecture
+
+```text
+suites/qwen4_core_v1.json     # 20 synthetic deterministic tasks (5 categories × 4)
+src/qwen4_bench/
+  schema.py                   # Versioned dataclasses (schema v1.0.0)
+  suite.py                    # Loader + seeded deterministic long-context generator
+  evaluators.py               # Subprocess+AST code grader, logic, strict constraints, JSON/tools
+  runner.py                   # OpenAI/Splash client, /v1/models quant guard, telemetry parser
+  sanitize.py                 # Allowlist /status extractor + secret/IP/path leak validator
+  report.py                   # Reproducible Markdown report generator (--check mode)
+  cli.py                      # `qwen4-bench` CLI (run-series, merge, rescore, validate, report)
+results/benchmark_v1.json     # Sanitized, validated raw outputs & telemetry (86 runs)
+space/                        # Deploy-ready Hugging Face Gradio 5 Space (static artifact explorer)
+tests/                        # pytest unit & Space smoke tests
+```
+
+## Quick Start
+
+```bash
+# Install dependencies (requires uv, Python >=3.11, and bwrap on Linux or sandbox-exec on macOS for code grading)
+uv sync
+
+# Run unit tests + linter
+uv run pytest -v
+uv run ruff check src tests space
+
+# Validate the published benchmark artifact (schema, cache hygiene, zero leaks)
+uv run qwen4-bench validate results/benchmark_v1.json
+
+# Verify REPORT.md matches results/benchmark_v1.json deterministically
+uv run qwen4-bench report results/benchmark_v1.json --output REPORT.md --check
+
+# Launch the Gradio Space locally
+uv run python space/app.py
+```
+
+### Running a New Series Against an OpenAI/Splash Endpoint
+
+```bash
+export SPLASH_API_KEY="..."
+uv run qwen4-bench run-series \
+  --suite suites/qwen4_core_v1.json \
+  --quant UD-IQ1_M \
+  --base-url http://127.0.0.1:18084 \
+  --output /tmp/series_m.json
+```
+
+### Deploying to Hugging Face Spaces
+
+The `space/` directory is self-contained with HF Spaces YAML metadata in `space/README.md` (and never contacts private hardware, as `lavendercomputing/Qwen4-35B-A3B-abliterated-GGUF` has `inferenceProviderMapping: {}` on HF Inference Providers):
+
+```bash
+# Copy the versioned artifact & suite alongside space/app.py, then push to a Gradio Space
+cp results/benchmark_v1.json suites/qwen4_core_v1.json space/
+hf upload <username>/qwen4-iq1-benchmark space/ --repo-type space
+```
+
+## License
+
+MIT

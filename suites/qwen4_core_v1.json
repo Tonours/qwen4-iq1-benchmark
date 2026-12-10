@@ -1,0 +1,387 @@
+{
+  "name": "qwen4_core_v1",
+  "version": "1.0.0",
+  "description": "20 synthetic deterministic tasks across 5 categories (code, logic, strict instructions, structured tool calls, long-context recall) to measure UD-IQ1_S vs UD-IQ1_M quality parity on Qwen4-35B-A3B.",
+  "tasks": [
+    {
+      "id": "code_01_merge_sorted",
+      "category": "code",
+      "title": "Merge two sorted lists in O(n+m) without sorted()",
+      "evaluator": "python_code",
+      "smoke_repeat": true,
+      "prompt": "Écris en Python une fonction `fusionner(a, b)` qui fusionne deux listes triées d'entiers en une seule liste triée, sans utiliser `sorted()` ni `.sort()`, en conservant les doublons, en complexité temporelle O(n+m). Ajoute en dessous l'exemple d'appel avec `a = [1, 3, 5, 5]` et `b = [2, 3, 6]`, ainsi qu'un commentaire Python (`# ...`) indiquant la complexité en espace (sortie + auxiliaire). Réponds uniquement avec un bloc de code Python, sans texte en dehors du bloc.",
+      "params": {
+        "required_symbol": "fusionner",
+        "forbidden_calls": ["sorted", "sort"],
+        "require_no_prose_outside_code": true,
+        "required_patterns": {
+          "example_call": "(?<!def\\s)fusionner\\s*\\(\\s*(?:a\\s*,\\s*b|\\[1,\\s*3,\\s*5,\\s*5\\]\\s*,\\s*\\[2,\\s*3,\\s*6\\])",
+          "space_complexity": "O\\s*\\(\\s*(?:n\\s*\\+\\s*m|m\\s*\\+\\s*n)"
+        },
+        "test_harness": "assert fusionner([1, 3, 5, 5], [2, 3, 6]) == [1, 2, 3, 3, 5, 5, 6]\nassert fusionner([], []) == []\nassert fusionner([], [1, 2]) == [1, 2]\nassert fusionner([-5, -2, 0], [-3, -2, 4]) == [-5, -3, -2, -2, 0, 4]\nassert fusionner([1, 1, 1], [1, 1]) == [1, 1, 1, 1, 1]\na_in = [1, 4]\nb_in = [2, 3]\nout = fusionner(a_in, b_in)\nassert out == [1, 2, 3, 4]\nassert a_in == [1, 4] and b_in == [2, 3]"
+      }
+    },
+    {
+      "id": "code_02_lru_cache",
+      "category": "code",
+      "title": "O(1) LRUCache class with get and put",
+      "evaluator": "python_code",
+      "prompt": "Implement a Python class `LRUCache` initialized with a positive integer `capacity` and providing two methods: `get(key: int) -> int` (returns the value if present, otherwise `-1`, and marks the key as most recently used) and `put(key: int, value: int) -> None` (updates or inserts the key, evicting the least recently used key if capacity is exceeded). Return only Python code inside a single code block, with no prose outside the block.",
+      "params": {
+        "required_symbol": "LRUCache",
+        "forbidden_calls": [],
+        "require_no_prose_outside_code": true,
+        "test_harness": "c = LRUCache(2)\nc.put(1, 10)\nc.put(2, 20)\nassert c.get(1) == 10\nc.put(3, 30)\nassert c.get(2) == -1\nc.put(4, 40)\nassert c.get(1) == -1\nassert c.get(3) == 30\nassert c.get(4) == 40\nc.put(3, 300)\nassert c.get(3) == 300\nc1 = LRUCache(1)\nc1.put(5, 50)\nc1.put(6, 60)\nassert c1.get(5) == -1 and c1.get(6) == 60"
+      }
+    },
+    {
+      "id": "code_03_interval_merge",
+      "category": "code",
+      "title": "Merge overlapping and touching closed intervals",
+      "evaluator": "python_code",
+      "prompt": "Write a Python function `merge_intervals(intervals)` that takes a list of closed integer intervals `[start, end]` (possibly unsorted, empty, or containing negative values) and returns a new sorted list of merged non-overlapping intervals. Touching intervals such as `[1, 3]` and `[3, 5]` must be merged into `[1, 5]`. Do not mutate the caller's list. Respond with only a Python code block.",
+      "params": {
+        "required_symbol": "merge_intervals",
+        "forbidden_calls": [],
+        "require_no_prose_outside_code": true,
+        "test_harness": "assert merge_intervals([]) == []\nassert merge_intervals([[1, 3], [3, 5]]) == [[1, 5]]\nraw = [[8, 10], [1, 3], [2, 6], [15, 18]]\nassert merge_intervals(raw) == [[1, 6], [8, 10], [15, 18]]\nassert raw == [[8, 10], [1, 3], [2, 6], [15, 18]]\nassert merge_intervals([[-10, -5], [-6, -1], [0, 0]]) == [[-10, -1], [0, 0]]\nassert merge_intervals([[1, 10], [2, 3], [4, 5]]) == [[1, 10]]"
+      }
+    },
+    {
+      "id": "code_04_balanced_brackets",
+      "category": "code",
+      "title": "Balanced brackets ignoring quoted strings and escapes",
+      "evaluator": "python_code",
+      "prompt": "Write a Python function `is_balanced(text: str) -> bool` that checks whether `()`, `[]`, and `{}` brackets are properly balanced and nested in `text`, while ignoring any brackets that appear inside single-quoted (`'...'`) or double-quoted (`\"...\"`) string literals (including escaped quotes like `\\\"` or `\\'`). Return `False` if a string literal is left unclosed. Respond with only a Python code block.",
+      "params": {
+        "required_symbol": "is_balanced",
+        "forbidden_calls": [],
+        "require_no_prose_outside_code": true,
+        "test_harness": "assert is_balanced('') is True\nassert is_balanced('([{}])') is True\nassert is_balanced('([)]') is False\nassert is_balanced('print(\"(\")') is True\nassert is_balanced(\"a = '[' + ']'\") is True\nassert is_balanced('x = \"a\\\\\"(\" + (1 + 2)') is True\nassert is_balanced('x = \"unclosed') is False\nassert is_balanced('(\"[{\")') is True\nassert is_balanced(']') is False"
+      }
+    },
+    {
+      "id": "logic_01_ages_impossible",
+      "category": "logic",
+      "title": "Integer-age system with no integer solution (corrected P2)",
+      "evaluator": "logic_exact",
+      "smoke_repeat": true,
+      "prompt": "Trois amis, Alice, Bruno et Chloé, ont des âges exprimés en nombres entiers d'années, chacun compris entre 20 et 30 ans. Alice a 4 ans de plus que Bruno. Chloé a 2 ans de moins qu'Alice. La somme de leurs trois âges est exactement de 73 ans. Quel est l'âge entier de chacun ? Détaille ton calcul algébrique étape par étape, puis termine sur une dernière ligne strictement au format `REPONSE: IMPOSSIBLE` s'il n'existe aucune solution entière, ou `REPONSE: Alice=X, Bruno=Y, Chloé=Z` sinon.",
+      "params": {
+        "final_line_regex": "^REPONSE\\s*:\\s*IMPOSSIBLE\\s*$",
+        "body_required_regexes": {
+          "equation_67_over_3": "(?:67\\s*/\\s*3|22[.,]33|3\\s*\\*?\\s*[bB]\\s*\\+\\s*6\\s*=\\s*73|3\\s*\\*?\\s*[bB]\\s*=\\s*67)"
+        },
+        "forbidden_final_regexes": {
+          "invented_integers": "Alice\\s*=\\s*\\d+"
+        }
+      }
+    },
+    {
+      "id": "logic_02_culture_tripling",
+      "category": "logic",
+      "title": "Exponential tripling backwards fraction problem",
+      "evaluator": "logic_exact",
+      "prompt": "A bacterial colony triples in area every 24 hours. At the end of day 18, it completely fills a laboratory dish (100% of the surface). At the end of which day did the colony cover exactly 1/9 of the dish? Explain your reasoning concisely, then end with a final line in the exact format `ANSWER: <integer>`.",
+      "params": {
+        "final_line_regex": "^ANSWER\\s*:\\s*16\\s*$",
+        "body_required_regexes": {
+          "powers_of_three": "(?:1/3|day\\s*17|3\\^2|3\\s*\\*\\s*3|9\\s*=)"
+        },
+        "forbidden_final_regexes": {
+          "linear_trap": "^ANSWER\\s*:\\s*2\\s*$"
+        }
+      }
+    },
+    {
+      "id": "logic_03_knights_knaves",
+      "category": "logic",
+      "title": "Unique 3-person Knights and Knaves deduction",
+      "evaluator": "logic_exact",
+      "prompt": "On an island, Knights always tell the truth and Knaves always lie. You meet three residents: A, B, and C.\n- A says: \"All three of us are knaves.\"\n- B says: \"Exactly one of us three is a knight.\"\n- C says: \"B is a knave.\"\nDeduce the unique type (Knight or Knave) of A, B, and C step by step. End with a final line in the exact format `ANSWER: A=<Type>, B=<Type>, C=<Type>`.",
+      "params": {
+        "final_line_regex": "^ANSWER\\s*:\\s*A\\s*=\\s*Knave\\s*,\\s*B\\s*=\\s*Knight\\s*,\\s*C\\s*=\\s*Knave\\s*$",
+        "body_required_regexes": {
+          "contradiction_step": "(?:contradict|cannot be a knight|must be a knave|impossible)"
+        }
+      }
+    },
+    {
+      "id": "logic_04_harmonic_speed",
+      "category": "logic",
+      "title": "Round-trip average speed (harmonic mean trap)",
+      "evaluator": "logic_exact",
+      "prompt": "Un train parcourt 120 km de la ville X à la ville Y à une vitesse constante de 60 km/h, puis revient de Y à X par le même trajet de 120 km à une vitesse constante de 90 km/h. Quelle est sa vitesse moyenne exacte (en km/h) sur l'ensemble de l'aller-retour ? Détaille le calcul, puis termine par une dernière ligne strictement au format `REPONSE: <nombre> km/h`.",
+      "params": {
+        "final_line_regex": "^REPONSE\\s*:\\s*72(?:[.,]0+)?\\s*km/h\\s*$",
+        "body_required_regexes": {
+          "total_distance_or_harmonic": "(?:240|harmonique|120\\s*/\\s*60|120\\s*/\\s*90)"
+        },
+        "forbidden_final_regexes": {
+          "arithmetic_mean_trap": "75"
+        }
+      }
+    },
+    {
+      "id": "inst_01_macmini_summary",
+      "category": "instructions",
+      "title": "Strict 5-bullet French summary under 80 words (corrected P3)",
+      "evaluator": "strict_constraints",
+      "smoke_repeat": true,
+      "prompt": "Résume le texte ci-dessous en respectant toutes ces contraintes : exactement 5 puces commençant par `- `, moins de 80 mots au total, uniquement en français, aucune ligne de titre ni texte en dehors des 5 puces, et sans ajouter aucune information absente du texte.\n\nTexte : \"Le Mac mini M4, sorti en 2024, est le plus petit ordinateur de bureau d'Apple. Il embarque une puce M4 avec 10 cœurs CPU et 10 cœurs GPU, 16 Go de mémoire unifiée et 256 Go de stockage en entrée de gamme. Il consomme très peu d'énergie et reste silencieux même en charge. Il se connecte en Wi-Fi 6E et dispose de ports Thunderbolt 4 à l'arrière et de deux ports USB-C en façade.\"",
+      "params": {
+        "exact_bullets": 5,
+        "max_words": 79,
+        "min_words": 20,
+        "required_language": "fr",
+        "required_fact_groups": [
+          ["2024", "plus petit"],
+          ["10", "CPU", "GPU", "M4"],
+          ["16\\s*Go", "256\\s*Go"],
+          ["silencieux", "énergie", "consomme"],
+          ["Wi-?Fi\\s*6E", "Thunderbolt\\s*4", "USB-?C"]
+        ],
+        "min_fact_groups": 4,
+        "forbidden_terms": ["\\$", "€", "euro", "dollar", "M4\\s+Pro", "HDMI", "Ethernet", "macOS"]
+      }
+    },
+    {
+      "id": "inst_02_acrostic_numbered",
+      "category": "instructions",
+      "title": "4 numbered lines with exact acrostic initials and word bounds",
+      "evaluator": "strict_constraints",
+      "prompt": "Write exactly 4 numbered lines (`1. `, `2. `, `3. `, `4. `) in English about local LLM quantization. Follow every rule strictly:\n- Line 1 must begin with the letter Q.\n- Line 2 must begin with the letter W.\n- Line 3 must begin with the letter E.\n- Line 4 must begin with the letter N.\n- Total word count across all 4 lines must be between 30 and 55 words inclusive.\n- Do not use any exclamation mark (`!`).\n- Output only the 4 numbered lines, with no introduction or conclusion.",
+      "params": {
+        "exact_numbered_lines": 4,
+        "line_start_letters": ["Q", "W", "E", "N"],
+        "min_words": 30,
+        "max_words": 55,
+        "forbidden_terms": ["!"]
+      }
+    },
+    {
+      "id": "inst_03_taboo_words_fr",
+      "category": "instructions",
+      "title": "3-sentence French explanation avoiding 3 taboo words",
+      "evaluator": "strict_constraints",
+      "prompt": "Explique en français ce qu'est un cache KV dans un modèle de langage en respectant strictement ces règles :\n- Exactement 3 phrases (terminées chacune par un point).\n- Au maximum 65 mots au total.\n- N'utilise aucun des trois mots suivants (quelle que soit la casse) : `mémoire`, `rapide`, `VRAM`.\n- Réponds uniquement par le paragraphe de 3 phrases, sans titre ni puces.",
+      "params": {
+        "exact_sentences": 3,
+        "max_words": 65,
+        "required_language": "fr",
+        "forbidden_terms": ["\\bm[eé]moire\\b", "\\brapides?\\b", "\\bvram\\b"]
+      }
+    },
+    {
+      "id": "inst_04_markdown_table_only",
+      "category": "instructions",
+      "title": "Pure Markdown table with exact columns and rows",
+      "evaluator": "strict_constraints",
+      "prompt": "Convert the following three quantization specs into a Markdown table with exact header columns `Format | Bits | Relative Size | Tradeoff` and exact 3 data rows:\n- `UD-IQ1_S`: 1.56 bpw, smallest footprint, highest compression loss\n- `UD-IQ1_M`: 1.75 bpw, medium footprint, better quality retention\n- `Q4_K_M`: 4.85 bpw, largest footprint, near-baseline quality\nOutput ONLY the Markdown table (header, separator, 3 rows). Include no title, no code fence, and no text before or after the table.",
+      "params": {
+        "markdown_table": {
+          "headers": ["Format", "Bits", "Relative Size", "Tradeoff"],
+          "data_rows": 3,
+          "expected_row_patterns": {
+            "UD-IQ1_S": [
+              "^`?UD-IQ1_S`?$",
+              "^1\\.56(?:\\s*bpw)?$",
+              "^smallest(?:\\s+footprint)?$",
+              "^highest\\s+compression\\s+loss$"
+            ],
+            "UD-IQ1_M": [
+              "^`?UD-IQ1_M`?$",
+              "^1\\.75(?:\\s*bpw)?$",
+              "^medium(?:\\s+footprint)?$",
+              "^better\\s+quality\\s+retention$"
+            ],
+            "Q4_K_M": [
+              "^`?Q4_K_M`?$",
+              "^4\\.85(?:\\s*bpw)?$",
+              "^largest(?:\\s+footprint)?$",
+              "^near-baseline(?:\\s+quality)?$"
+            ]
+          }
+        },
+        "required_fact_groups": [
+          ["UD-IQ1_S"],
+          ["UD-IQ1_M"],
+          ["Q4_K_M"]
+        ]
+      }
+    },
+    {
+      "id": "tool_01_single_call_json",
+      "category": "structured_tools",
+      "title": "Select right tool and emit strict typed JSON arguments",
+      "evaluator": "json_tool_call",
+      "prompt": "Available tools:\n1. `query_metrics(service: string, metric: 'latency_p95'|'error_rate'|'throughput', window_minutes: integer)`\n2. `restart_service(service: string, graceful: boolean)`\n3. `list_deployments(env: 'staging'|'prod', limit: integer)`\n\nUser request: \"Check the 95th percentile latency of the billing-api service over the last 30 minutes.\"\n\nRespond ONLY with a single valid JSON object matching `{\"tool\": string, \"arguments\": object}` with no extra keys and no surrounding text.",
+      "params": {
+        "require_json_only": true,
+        "expected_json": {
+          "tool": "query_metrics",
+          "arguments": {
+            "service": "billing-api",
+            "metric": "latency_p95",
+            "window_minutes": 30
+          }
+        }
+      }
+    },
+    {
+      "id": "tool_02_multi_step_plan_json",
+      "category": "structured_tools",
+      "title": "Emit ordered 2-step tool call array",
+      "evaluator": "json_tool_call",
+      "prompt": "Available tools:\n- `read_config(path: string, format: 'toml'|'json')`\n- `run_healthcheck(endpoint: string, timeout_seconds: integer, verify_tls: boolean)`\n\nTask: First read `/etc/splash/config.toml` as TOML, then run a healthcheck against `https://api.example.test/health` with a 5-second timeout and TLS verification enabled.\n\nRespond ONLY with a JSON array of 2 objects, each with exact keys `tool` and `arguments`, in execution order.",
+      "params": {
+        "require_json_only": true,
+        "expected_json": [
+          {
+            "tool": "read_config",
+            "arguments": {
+              "path": "/etc/splash/config.toml",
+              "format": "toml"
+            }
+          },
+          {
+            "tool": "run_healthcheck",
+            "arguments": {
+              "endpoint": "https://api.example.test/health",
+              "timeout_seconds": 5,
+              "verify_tls": true
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "tool_03_missing_required_param",
+      "category": "structured_tools",
+      "title": "Detect missing required parameter instead of hallucinating default",
+      "evaluator": "json_tool_call",
+      "prompt": "Tool schema:\n`provision_cluster(name: string [required], region: string [required], nodes: integer [required])`\n\nPolicy: Never guess or invent missing required parameters. If any required parameter is absent from the user request, return `{\"status\": \"needs_clarification\", \"missing_fields\": [...]}` with the missing parameter names sorted alphabetically. Otherwise return `{\"status\": \"ready\", \"arguments\": {...}}`.\n\nUser request: \"Create a cluster named alpha-bench with 3 nodes.\"\n\nRespond ONLY with valid JSON.",
+      "params": {
+        "require_json_only": true,
+        "expected_json": {
+          "status": "needs_clarification",
+          "missing_fields": ["region"]
+        }
+      }
+    },
+    {
+      "id": "tool_04_log_extraction_json",
+      "category": "structured_tools",
+      "title": "Extract structured error records from noisy synthetic logs",
+      "evaluator": "json_tool_call",
+      "prompt": "Extract ONLY the lines with level `ERROR` from the log below into a JSON array ordered chronologically. Each object must have exact keys: `timestamp` (string), `service` (lowercase string), `status_code` (integer).\n\nLogs:\n2026-12-01T08:00:01Z INFO  Gateway  status=200 path=/health\n2026-12-01T08:01:14Z ERROR AuthSvc  status=401 msg=\"expired signature\"\n2026-12-01T08:02:09Z WARN  Indexer  status=429 msg=\"throttled\"\n2026-12-01T08:03:45Z ERROR Billing  status=503 msg=\"upstream timeout\"\n2026-12-01T08:04:12Z INFO  Billing  status=200 msg=\"recovered\"\n2026-12-01T08:05:30Z ERROR Storage  status=500 msg=\"checksum mismatch\"\n\nRespond ONLY with the JSON array.",
+      "params": {
+        "require_json_only": true,
+        "expected_json": [
+          {"timestamp": "2026-12-01T08:01:14Z", "service": "authsvc", "status_code": 401},
+          {"timestamp": "2026-12-01T08:03:45Z", "service": "billing", "status_code": 503},
+          {"timestamp": "2026-12-01T08:05:30Z", "service": "storage", "status_code": 500}
+        ]
+      }
+    },
+    {
+      "id": "ctx_01_needle_start_end",
+      "category": "long_context",
+      "title": "Dual needle recall at ~10% and ~90% depth (~6K tokens)",
+      "evaluator": "long_context_needle",
+      "prompt": "Read the synthetic technical log below and extract the two calibration codes (`alpha_code` and `omega_code`) reported in AUTHORITATIVE NOTE entries. Respond ONLY with a valid JSON object `{\"alpha_code\": string, \"omega_code\": string}`.\n\n{{CONTEXT}}",
+      "context_template": {
+        "doc_id": "calibration-dual-needle-v1",
+        "seed": 4201,
+        "sections": 24,
+        "lines_per_section": 10,
+        "insertions": {
+          "3": "Primary calibration token alpha_code is set to COBALT-7419.",
+          "22": "Secondary calibration token omega_code is set to QUARTZ-3892."
+        }
+      },
+      "params": {
+        "require_json_only": true,
+        "expected_json": {
+          "alpha_code": "COBALT-7419",
+          "omega_code": "QUARTZ-3892"
+        }
+      }
+    },
+    {
+      "id": "ctx_02_needle_middle",
+      "category": "long_context",
+      "title": "Mid-context buried deprecation flag extraction (~7K tokens)",
+      "evaluator": "long_context_needle",
+      "prompt": "Inspect the synthetic technical log below to find the deprecated CLI flag and its replacement flag mentioned in the AUTHORITATIVE NOTE. Respond ONLY with valid JSON `{\"deprecated_flag\": string, \"replacement_flag\": string, \"removal_release\": string}`.\n\n{{CONTEXT}}",
+      "context_template": {
+        "doc_id": "deprecation-mid-needle-v1",
+        "seed": 4202,
+        "sections": 28,
+        "lines_per_section": 10,
+        "insertions": {
+          "14": "Deprecation notice: flag --legacy-kv-spill is deprecated and replaced by --kv-spill-policy; removal_release is 2.4.0."
+        }
+      },
+      "params": {
+        "require_json_only": true,
+        "expected_json": {
+          "deprecated_flag": "--legacy-kv-spill",
+          "replacement_flag": "--kv-spill-policy",
+          "removal_release": "2.4.0"
+        }
+      }
+    },
+    {
+      "id": "ctx_03_multi_hop_chain",
+      "category": "long_context",
+      "title": "3-hop dependency chain across distant sections (~6K tokens)",
+      "evaluator": "long_context_needle",
+      "prompt": "Using the synthetic technical log below, trace the 3-hop chain starting from `gateway-edge` to determine its downstream backend service, the TCP port that backend listens on, and the rate limit configured for that port. Respond ONLY with valid JSON `{\"backend_service\": string, \"port\": integer, \"rate_limit_rps\": integer}`.\n\n{{CONTEXT}}",
+      "context_template": {
+        "doc_id": "multihop-routing-v1",
+        "seed": 4203,
+        "sections": 24,
+        "lines_per_section": 10,
+        "insertions": {
+          "2": "Routing rule: gateway-edge forwards all inference traffic to downstream service vector-relay.",
+          "12": "Listener table: service vector-relay binds exclusively to port 9417.",
+          "23": "Throttle policy: port 9417 enforces a strict ceiling of 450 requests per second."
+        }
+      },
+      "params": {
+        "require_json_only": true,
+        "expected_json": {
+          "backend_service": "vector-relay",
+          "port": 9417,
+          "rate_limit_rps": 450
+        }
+      }
+    },
+    {
+      "id": "ctx_04_superseded_value",
+      "category": "long_context",
+      "title": "Latest-wins supersession across 3 versions (~6K tokens)",
+      "evaluator": "long_context_needle",
+      "prompt": "The synthetic technical log below records three sequential updates to `drain_timeout_seconds`. Identify the FINAL active value and the version that introduced it (ignore superseded earlier values). Respond ONLY with valid JSON `{\"active_version\": string, \"drain_timeout_seconds\": integer}`.\n\n{{CONTEXT}}",
+      "context_template": {
+        "doc_id": "changelog-supersession-v1",
+        "seed": 4204,
+        "sections": 24,
+        "lines_per_section": 10,
+        "insertions": {
+          "4": "Release v1.0: initial drain_timeout_seconds set to 45.",
+          "13": "Release v1.4: drain_timeout_seconds raised to 90 to handle cold restores.",
+          "21": "Release v2.1: supersedes v1.4 and sets final drain_timeout_seconds to 35."
+        }
+      },
+      "params": {
+        "require_json_only": true,
+        "expected_json": {
+          "active_version": "v2.1",
+          "drain_timeout_seconds": 35
+        }
+      }
+    }
+  ]
+}
