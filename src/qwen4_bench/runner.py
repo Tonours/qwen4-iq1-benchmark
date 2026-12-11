@@ -8,6 +8,7 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
+import uuid
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Any, Protocol
@@ -139,6 +140,7 @@ def build_chat_payload(
 
     payload: dict[str, Any] = {
         "model": served_model_alias,
+        "cache_salt": uuid.uuid4().hex,
         "messages": [{"role": "user", "content": prompt}],
         "temperature": mode.temperature,
         "presence_penalty": mode.presence_penalty,
@@ -146,7 +148,7 @@ def build_chat_payload(
         "chat_template_kwargs": chat_kwargs,
     }
     if mode.enable_thinking and mode.thinking_budget_tokens is not None:
-        payload["thinking_budget_tokens"] = mode.thinking_budget_tokens
+        payload["thinking_token_budget"] = mode.thinking_budget_tokens
     return payload
 
 
@@ -363,6 +365,18 @@ def execute_task_call(
             f"expected '{expected_model_id}'"
         )
 
+    # A zero resume count alone does not exclude KV page reuse on Splash.
+    cached = ((body.get("usage") or {}).get("prompt_tokens_details") or {}).get("cached_tokens")
+    cache = (body.get("metrics") or {}).get("cache") or {}
+    for field, value in (
+        ("cached_tokens", cached),
+        ("deduplicated_tokens", cache.get("deduplicated_tokens")),
+    ):
+        if type(value) is not int or value != 0:
+            raise RuntimeError(f"Cannot verify cold run for {task.id}: expected {field} = 0")
+    if cache.get("status") != "miss":
+        raise RuntimeError(f"Cannot verify cold run for {task.id}: expected cache miss")
+
     evaluation = evaluate_task(task, content)
     if telemetry.finish_reason == "length" and not evaluation.passed:
         evaluation = EvaluationResult(
@@ -472,6 +486,7 @@ def run_quant_series(
         status_after = None
 
     return QuantSeries(
+        request_protocol="splash-cold-v2",
         quant=quant,
         model_id=verified_model_id,
         engine_build_id=str(engine_build_id) if engine_build_id is not None else None,

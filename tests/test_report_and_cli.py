@@ -60,3 +60,19 @@ def test_report_disagreements_parity_determinism_and_cli_roundtrip(
     assert main(["report", str(art_path), "--output", str(rep_path), "--check"]) == 0
     rep_path.write_text("tampered", encoding="utf-8")
     assert main(["report", str(art_path), "--output", str(rep_path), "--check"]) == 1
+
+
+def test_mixed_request_protocols_cannot_claim_parity(
+    tmp_path: Path, sample_artifact: BenchmarkArtifact
+) -> None:
+    data = sample_artifact.to_dict()
+    data["series"][0].pop("request_protocol", None)
+    data["series"][1]["request_protocol"] = "splash-cold-v2"
+    path = tmp_path / "mixed.json"
+    path.write_text(json.dumps(data))
+    assert main(["validate", str(path), "--allow-cache-hits"]) == 1
+    assert not check_engine_parity(BenchmarkArtifact.from_dict(data))[0]
+    data["series"][0]["request_protocol"] = "splash-cold-v2"
+    path.write_text(json.dumps(data))
+    assert main(["validate", str(path)]) == 0
+    assert check_engine_parity(BenchmarkArtifact.from_dict(data))[0]

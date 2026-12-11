@@ -118,6 +118,9 @@ def validate_artifact(
     if len(artifact.series) < 1:
         errors.append("artifact contains no quant series")
 
+    if len({s.request_protocol for s in artifact.series}) > 1:
+        errors.append("series were executed with different request protocols")
+
     declared_modes = {m.name for m in artifact.modes}
     if not declared_modes:
         errors.append("artifact declares no thinking modes")

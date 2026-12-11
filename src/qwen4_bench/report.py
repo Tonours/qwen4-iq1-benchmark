@@ -120,6 +120,8 @@ def check_engine_parity(artifact: BenchmarkArtifact) -> tuple[bool, str]:
             False,
             "Engine parity NOT verified (fewer than 2 quant series recorded).",
         )
+    if len({s.request_protocol for s in artifact.series}) > 1:
+        return False, "Engine parity NOT verified (different request protocols)."
     builds = {
         "" if s.engine_build_id is None else str(s.engine_build_id).strip() for s in artifact.series
     }

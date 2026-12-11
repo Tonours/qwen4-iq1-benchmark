@@ -9,6 +9,8 @@ Built as a reproducible Python CLI package (`qwen4-bench`), deterministic auto-g
 
 ## Key Findings (Controlled Parity Run, `presence_penalty=0.0`, `temperature=0.0`)
 
+**Historical protocol.** The published v1 runs sent `thinking_budget_tokens` instead of Splash's `thinking_token_budget`. The requested 2,048-token reasoning cap therefore did not apply. Both quants used the same server default and the same total output limits per mode. Zero resumed tokens in v1 do not rule out KV deduplication. Keep these observations separate from new runs.
+
 Both quants were evaluated sequentially on the **identical** `splash-patched` binary (`build_id: src-e0f8c208ecd8...`), identical flags (`--max-memory 13312M --expert-memory off --kv-format nvfp4 --state-format bf16 --cached-states int8 --verify-rows all --max-cache-disk 0`), and verified `0` prefix-cache hits on every cold call (`+0.0 MiB` host swap delta on both series):
 
 | Quant | Mode | Pass | Pass Rate | Mean Sub-check | Median TTFT | Mean Decode | Avg Reason / Ans Tok | Truncations (`length`) | Phys Footprint |
@@ -67,7 +69,9 @@ uv run qwen4-bench report results/benchmark_v1.json --output REPORT.md --check
 uv run python space/app.py
 ```
 
-### Running a New Series Against an OpenAI/Splash Endpoint
+### Running a new cold series on Splash
+
+The runner sends `thinking_token_budget` only when thinking is enabled and a budget is specified. The artifact still calls the configuration field `thinking_budget_tokens`. Each call, including each determinism repeat, gets a fresh `cache_salt`. Splash must report a cache miss, zero `usage.prompt_tokens_details.cached_tokens` and zero `metrics.cache.deduplicated_tokens` for a successful cold measurement. A failed cache check stops the series before writing its output file. Use a new output path for each run. New series record `request_protocol` as `splash-cold-v2`. Merge and validation reject mixed protocols, including comparisons with unmarked legacy series. Historical artifacts retain their original validation rules.
 
 ```bash
 export SPLASH_API_KEY="..."
