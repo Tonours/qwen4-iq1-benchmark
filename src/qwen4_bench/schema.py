@@ -308,10 +308,12 @@ class QuantSeries:
     suite_version: str = ""
     suite_sha256: str = ""
     modes: tuple[ThinkingMode, ...] = ()
+    request_protocol: str = "legacy"
 
     def to_dict(self) -> dict[str, Any]:
         return {
             "quant": self.quant,
+            "request_protocol": self.request_protocol,
             "model_id": self.model_id,
             "engine_build_id": self.engine_build_id,
             "engine_flags": list(self.engine_flags),
@@ -330,6 +332,7 @@ class QuantSeries:
     def from_dict(cls, data: dict[str, Any]) -> QuantSeries:
         return cls(
             quant=str(data["quant"]),
+            request_protocol=str(data.get("request_protocol", "legacy")),
             model_id=str(data["model_id"]),
             engine_build_id=(
                 str(data["engine_build_id"]) if data.get("engine_build_id") is not None else None

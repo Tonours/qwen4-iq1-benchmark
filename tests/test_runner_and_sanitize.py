@@ -5,7 +5,7 @@ from __future__ import annotations
 import http.client
 import urllib.error
 import urllib.request
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Any
 
 import pytest
@@ -90,7 +90,7 @@ def _sample_completion(
                 "wall_ms": 320.2,
                 "stream_tokens_per_second": 74.5,
             },
-            "cache": {"status": "hit" if cached else "miss"},
+            "cache": {"status": "hit" if cached else "miss", "deduplicated_tokens": 0},
             "speculation": {"drafted_tokens": 20, "accepted_draft_tokens": 14},
         },
         "timings": {"prompt_per_second": 420.0},
@@ -101,12 +101,24 @@ def test_build_chat_payload_sets_explicit_thinking_and_penalty() -> None:
     p_low = build_chat_payload(served_model_alias="qwen4", prompt="hi", mode=DEFAULT_MODES[0])
     assert p_low["temperature"] == 0.0
     assert p_low["presence_penalty"] == 0.0
-    assert p_low["thinking_budget_tokens"] == 2048
+    assert p_low["thinking_token_budget"] == 2048
+    assert "thinking_budget_tokens" not in p_low
+    zero = build_chat_payload(
+        served_model_alias="qwen4",
+        prompt="hi",
+        mode=replace(DEFAULT_MODES[0], thinking_budget_tokens=0),
+    )
+    assert zero["thinking_token_budget"] == 0
     assert p_low["max_tokens"] == 4096
     assert p_low["chat_template_kwargs"] == {"enable_thinking": True, "reasoning_effort": "low"}
 
     p_off = build_chat_payload(served_model_alias="qwen4", prompt="hi", mode=DEFAULT_MODES[1])
+    assert "thinking_token_budget" not in p_off
     assert "thinking_budget_tokens" not in p_off
+    repeat = build_chat_payload(served_model_alias="qwen4", prompt="hi", mode=DEFAULT_MODES[0])
+    salts = [p["cache_salt"] for p in (p_low, zero, p_off, repeat)]
+    assert all(isinstance(salt, str) and salt for salt in salts)
+    assert len(set(salts)) == 4
     assert p_off["chat_template_kwargs"] == {"enable_thinking": False}
 
 
@@ -298,13 +310,19 @@ def test_sanitizer_catches_leaks_modes_schema_and_allows_error_runs() -> None:
     )
     s_m = run_quant_series(transport=tr_m, suite=suite, quant="UD-IQ1_M")
     assert len(s_m.runs) == 3
+    assert s_m.to_dict()["request_protocol"] == "splash-cold-v2"
 
-    tr_s_polluted = FakeTransport(
+    tr_s = FakeTransport(
         models_resp={"data": [{"id": "repo:UD-IQ1_S"}]},
         status_resp=_sample_status(),
-        completion_fn=lambda _: _sample_completion("repo:UD-IQ1_S", "ANSWER: 16", cached=32),
+        completion_fn=lambda _: _sample_completion("repo:UD-IQ1_S", "ANSWER: 16"),
     )
-    s_s = run_quant_series(transport=tr_s_polluted, suite=suite, quant="UD-IQ1_S")
+    clean_s = run_quant_series(transport=tr_s, suite=suite, quant="UD-IQ1_S")
+    first = clean_s.runs[0]
+    polluted = replace(
+        first, telemetry=replace(first.telemetry, cached_tokens=32, cache_status="hit")
+    )
+    s_s = replace(clean_s, runs=(polluted, *clean_s.runs[1:]))
 
     artifact = BenchmarkArtifact(
         schema_version=SCHEMA_VERSION,
@@ -353,3 +371,47 @@ def test_sanitizer_catches_leaks_modes_schema_and_allows_error_runs() -> None:
         series=(s_m, s_err),
     )
     assert validate_artifact(art_with_err) == []
+
+
+@pytest.mark.parametrize(
+    "field,value",
+    [
+        ("cached_tokens", 32),
+        ("cached_tokens", None),
+        ("cached_tokens", False),
+        ("deduplicated_tokens", 32),
+        ("deduplicated_tokens", None),
+        ("deduplicated_tokens", 0.1),
+        ("status", "hit"),
+        ("status", None),
+    ],
+)
+def test_repeat_rejects_unproven_cold_response(field: str, value: object) -> None:
+    body = _sample_completion("repo:UD-IQ1_M", "ANSWER: 16")
+    counters = (
+        body["usage"]["prompt_tokens_details"]
+        if field == "cached_tokens"
+        else body["metrics"]["cache"]
+    )
+    if value is None:
+        del counters[field]
+    else:
+        counters[field] = value
+    task = TaskSpec(
+        id="t",
+        category="logic",
+        title="t",
+        evaluator="logic_exact",
+        prompt="q",
+        params={"final_line_regex": "^ANSWER: 16$"},
+    )
+    with pytest.raises(RuntimeError, match="cold"):
+        execute_task_call(
+            transport=FakeTransport({}, {}, lambda _: body),
+            task=task,
+            quant="UD-IQ1_M",
+            served_model_alias="qwen4",
+            mode=DEFAULT_MODES[0],
+            run_index=2,
+            is_repeat=True,
+        )
