@@ -1,0 +1,84 @@
+diff --git a/runtime/model/Qwen4ExpTarget.cpp b/runtime/model/Qwen4ExpTarget.cpp
+--- a/runtime/model/Qwen4ExpTarget.cpp
++++ b/runtime/model/Qwen4ExpTarget.cpp
+@@ -4,2 +4,3 @@
+ #include "model/Qwen4Exp.hpp"
++#include "model/Qwen4PrefillScores.hpp"
+ #include "model/RuntimeArenas.hpp"
+@@ -429,3 +430,3 @@
+     const metal::MetalBuffer pending = steps_.qsaPending(sequence.auxiliaryIn, layer);
+-    const ops::IndexerSequence rows = qsaRows(sequence);
++    ops::IndexerSequence rows = qsaRows(sequence);
+     ops::BlockIndexer::addPool(step.graph, {step.blocks[index].records, step.blocks[index].count, keys, pending},
+@@ -439,3 +440,7 @@
+     if (!ops::BlockIndexer::sparse(rows.firstPosition, sequence.rows, topBlocks)) continue;
+-    ops::BlockIndexer::addSelect(step.graph, u16Rows(h.qsaQueries, sequence, queryWidth), h.qsaScores, h.scoreRows,
++    Qwen4PrefillScores batch{h.scoreRows, h.scoreStride};
++    if (geometry_.nativeContextTokens == kQwen4_35BLayout.nativeContextTokens)
++      batch = batch.fit(ops::BlockIndexer::completeBlocks(rows.firstPosition, rows.rows));
++    rows.scoreStride = batch.stride;
++    ops::BlockIndexer::addSelect(step.graph, u16Rows(h.qsaQueries, sequence, queryWidth), h.qsaScores, batch.rows,
+                                  rowsOf<uint32_t>(h.qsaMask, sequence.rowBegin, sequence.rows, h.maskWords), rows);
+diff --git a/runtime/model/Qwen4PrefillScores.hpp b/runtime/model/Qwen4PrefillScores.hpp
+new file mode 100644
+--- /dev/null
++++ b/runtime/model/Qwen4PrefillScores.hpp
+@@ -0,0 +1,33 @@
++#pragma once
++
++#include "metal/abi/BlockIndexer.h"
++#include "metal/abi/ExecutionGeometry.h"
++
++#include <algorithm>
++#include <cstdint>
++
++namespace splash::model {
++
++// Temporary scores only. Each sequence keeps its full bitmap and index.
++struct Qwen4PrefillScores final {
++  uint32_t rows;
++  uint32_t stride;
++
++  static constexpr uint32_t nativeRows(uint32_t tokens) noexcept {
++    return tokens == SPLASH_MAXIMUM_CONTEXT_TOKENS ? 32u : 256u;
++  }
++
++  // Pack whole tiles into the reserved floats. Keep the original bounds
++  // on invalid input so BlockIndexer::addSelect can reject it.
++  constexpr Qwen4PrefillScores fit(uint64_t blocks) const noexcept {
++    if (!blocks || blocks > stride) return *this;
++    constexpr uint32_t width = BLOCK_INDEXER_SCORE_BLOCKS, height = BLOCK_INDEXER_SCORE_ROWS;
++    const uint64_t pitch = (blocks + width - 1) / width * width;
++    if (pitch > stride) return *this;
++    const uint64_t count = uint64_t{rows} * stride / pitch / height * height;
++    return {static_cast<uint32_t>(std::min<uint64_t>(SPLASH_PREFILL_TOKEN_BUDGET, count)),
++            static_cast<uint32_t>(pitch)};
++  }
++};
++
++} // namespace splash::model
+diff --git a/runtime/model/Qwen4Steps.cpp b/runtime/model/Qwen4Steps.cpp
+--- a/runtime/model/Qwen4Steps.cpp
++++ b/runtime/model/Qwen4Steps.cpp
+@@ -6,2 +6,3 @@
+ #include "model/Qwen4Exp.hpp"
++#include "model/Qwen4PrefillScores.hpp"
+ #include "model/SparseRowStore.hpp"
+@@ -20,7 +21,2 @@
+ constexpr uint32_t kChunkRows = ExecutionLimits::prefillTokenBudget;
+-// The QSA selection scores a prefill chunk's rows in batches, which bounds
+-// its score scratch (a row scores every block of the context): of this many
+-// rows at the native window (prefillScoreRows); a verify scores every lane's
+-// rows at once.
+-constexpr uint32_t kPrefillScoreRows = 256;
+ constexpr uint32_t kIndexWidth = BLOCK_INDEXER_HEADS * BLOCK_INDEXER_DIMENSION;
+@@ -61,6 +57,7 @@
+ // The rows of a prefill chunk a batch of the selection scores: those whose
+-// scores take the native window's kPrefillScoreRows rows' scratch, in whole
++// scores take the native window's scratch, in whole
+ // tiles of the score kernel, fewer at a window YaRN stretches.
+ uint32_t prefillScoreRows(const QwenTargetGeometry &g) {
+-  const uint64_t nativeScores = uint64_t{kPrefillScoreRows} * maskWords(g.nativeContextTokens) * 32;
++  const uint64_t nativeRows = Qwen4PrefillScores::nativeRows(g.nativeContextTokens);
++  const uint64_t nativeScores = nativeRows * maskWords(g.nativeContextTokens) * 32;
+   return static_cast<uint32_t>(nativeScores / scoreStride(g) / BLOCK_INDEXER_SCORE_ROWS * BLOCK_INDEXER_SCORE_ROWS);

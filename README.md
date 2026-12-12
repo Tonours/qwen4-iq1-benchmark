@@ -90,6 +90,10 @@ Run `node --test examples/pi/qwen-prefix.test.mjs` with Node 24 or later. To try
 
 Changing prompt order can change answers. Compare matched starts and follow-up turns, including cold misses, exact session IDs, reasoning and tool arguments. Check actual cached tokens and time to first token before enabling it for repeated use. A cache hit avoids prefill work and does not imply faster decoding.
 
+### IQ1_M on a 16 GiB Apple M4
+
+[The native prefill study](experiments/iq1m/README.md) measures Qwen4 scratch memory, cold and cached latency, and DFlash2 generation separately. It includes a host-only source patch and a standalone C++ bounds check. The historical benchmark and the CLI use their original engine setup.
+
 ### Hugging Face Space & Dataset
 
 Live public artifacts on Hugging Face Hub:
