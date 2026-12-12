@@ -82,6 +82,14 @@ uv run qwen4-bench run-series \
   --output /tmp/series_m.json
 ```
 
+### Optional Pi prefix reuse experiment
+
+[The Pi extension](examples/pi/qwen-prefix.ts) targets fresh Fleet chief-of-staff handoffs on provider `qwen4-macmini` and model `qwen4-35b-a3b`. It moves the context size and session ID next to the state in the first user message sent to the provider. The ID must match `self.session` in the state. This lets requests with identical tools, system prompt, rules and project list share a longer prefix when the server has a reusable checkpoint in the same cache namespace. It leaves the transcript, sampling, tool definitions and cache salt alone.
+
+Run `node --test examples/pi/qwen-prefix.test.mjs` with Node 24 or later. To try the extension for a single launch, run `pi -e ./examples/pi/qwen-prefix.ts --provider qwen4-macmini --model qwen4-35b-a3b --thinking low` from this checkout with an existing provider setup. Omit `-e` on the next launch to revert. The cold benchmark never loads this extension.
+
+Changing prompt order can change answers. Compare matched starts and follow-up turns, including cold misses, exact session IDs, reasoning and tool arguments. Check actual cached tokens and time to first token before enabling it for repeated use. A cache hit avoids prefill work and does not imply faster decoding.
+
 ### Hugging Face Space & Dataset
 
 Live public artifacts on Hugging Face Hub:
